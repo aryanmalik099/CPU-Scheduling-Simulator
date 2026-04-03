@@ -1,0 +1,266 @@
+"use client";
+
+const CHART_COLORS = [
+  "#8bc34a",
+  "#64b5f6",
+  "#ffb74d",
+  "#ba68c8",
+  "#4db6ac",
+  "#e57373",
+  "#7986cb",
+  "#aed581",
+  "#4fc3f7",
+  "#ff8a65"
+];
+
+const formatNumber = (value, decimals = 2) => Number(value).toFixed(decimals);
+
+const getAlgorithmTitle = (row) =>
+  row.algorithm === "round_robin" ? `${row.label} (q=${row.timeQuantum})` : row.label;
+
+const getColorMap = (timeline) => {
+  const processIds = [
+    ...new Set((timeline || []).filter((segment) => !segment.isIdle).map((segment) => segment.pid))
+  ];
+
+  return processIds.reduce((accumulator, processId, index) => {
+    accumulator[processId] = CHART_COLORS[index % CHART_COLORS.length];
+    return accumulator;
+  }, {});
+};
+
+function ComparisonGanttCard({ row, displayedTimeline, activeProcessId, isPairSimulating }) {
+  const fullTimeline = row.timeline || [];
+
+  if (!fullTimeline.length) {
+    return <div className="sim-empty mt-3">No timeline data.</div>;
+  }
+
+  const totalDuration = fullTimeline[fullTimeline.length - 1].end || 1;
+  const axisPadding = 12;
+  const pxPerUnit = 32;
+  const baseWidth = Math.max(680, totalDuration * pxPerUnit);
+  const chartWidth = baseWidth + axisPadding * 2;
+  const colorMap = getColorMap(fullTimeline);
+  const timeMarks = [...new Set(fullTimeline.map((segment) => segment.start))];
+
+  const currentTimeline = Array.isArray(displayedTimeline) ? displayedTimeline : [];
+  const currentTime = currentTimeline.length
+    ? currentTimeline[currentTimeline.length - 1].end
+    : 0;
+  const progressPercent = Math.min(100, (currentTime / totalDuration) * 100);
+
+  return (
+    <div className="sim-subpanel mt-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="sim-subpanel-title">{getAlgorithmTitle(row)}</p>
+        {isPairSimulating ? (
+          <span className="sim-live-badge">
+            Running: {activeProcessId || "Idle"}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="sim-gantt-shell mt-2">
+        <div className="sim-gantt-status">
+          <span>
+            Time: {currentTime} / {totalDuration}
+          </span>
+          <span>{Math.round(progressPercent)}%</span>
+        </div>
+        <div className="sim-gantt-progress">
+          <div className="sim-gantt-progress-fill" style={{ width: `${progressPercent}%` }} />
+        </div>
+
+        <div className="sim-gantt-scroll">
+          <div className="sim-gantt-canvas" style={{ width: `${chartWidth}px` }}>
+            <div className="sim-gantt-track">
+              {currentTimeline.map((segment, index) => {
+                const duration = segment.end - segment.start;
+                const startPx = axisPadding + (segment.start / totalDuration) * baseWidth;
+                const widthPx = (duration / totalDuration) * baseWidth;
+                const isActive =
+                  isPairSimulating &&
+                  !segment.isIdle &&
+                  activeProcessId === segment.pid &&
+                  index === currentTimeline.length - 1;
+                const color = colorMap[segment.pid];
+
+                return (
+                  <div
+                    key={`${row.algorithm}-${segment.pid}-${segment.start}-${segment.end}-${index}`}
+                    className={`sim-gantt-block sim-gantt-block-enter ${
+                      isActive ? "sim-gantt-block-active" : ""
+                    }`}
+                    style={{
+                      left: `${startPx}px`,
+                      width: `${widthPx}px`,
+                      background: segment.isIdle
+                        ? "#d8d8d8"
+                        : `linear-gradient(180deg, #ffffff99 0%, ${color} 24%, ${color} 100%)`
+                    }}
+                    title={`${segment.pid} [${segment.start} - ${segment.end}]`}
+                  >
+                    {segment.isIdle ? "Idle" : segment.pid}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="sim-gantt-time">
+              {timeMarks.map((time) => (
+                <span
+                  key={`${row.algorithm}-t-${time}`}
+                  style={{ left: `${axisPadding + (time / totalDuration) * baseWidth}px` }}
+                >
+                  {time}
+                </span>
+              ))}
+              <span className="sim-gantt-end" style={{ left: `${axisPadding + baseWidth}px` }}>
+                {fullTimeline[fullTimeline.length - 1].end}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="sim-legend">
+        {Object.keys(colorMap).map((processId) => (
+          <span key={`${row.algorithm}-${processId}`} className="sim-legend-item">
+            <span
+              className="h-2.5 w-2.5 rounded-full border border-[#a9a9a9]"
+              style={{ backgroundColor: colorMap[processId] }}
+            />
+            {processId}
+          </span>
+        ))}
+        {fullTimeline.some((segment) => segment.isIdle) ? (
+          <span className="sim-legend-item">
+            <span className="h-2.5 w-2.5 rounded-full border border-[#a9a9a9] bg-[#d8d8d8]" />
+            Idle
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ResultCard({ row, activeProcessId, isPairSimulating }) {
+  return (
+    <section className="sim-panel">
+      <h3 className="sim-section-title">{getAlgorithmTitle(row)}</h3>
+
+      <div className="sim-table-wrap">
+        <table className="sim-table">
+          <thead>
+            <tr>
+              <th>Process ID</th>
+              <th>AT</th>
+              <th>BT</th>
+              <th>CT</th>
+              <th>TAT</th>
+              <th>WT</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(row.processes || []).map((process) => {
+              const isActive = isPairSimulating && activeProcessId === process.id;
+              return (
+                <tr
+                  key={`${row.algorithm}-${process.id}`}
+                  className={isActive ? "sim-active-row" : ""}
+                >
+                  <td>{process.id}</td>
+                  <td>{process.arrivalTime}</td>
+                  <td>{process.burstTime}</td>
+                  <td>{process.completionTime}</td>
+                  <td>{process.turnaroundTime}</td>
+                  <td>{process.waitingTime}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="sim-metrics sim-metrics-compare mt-3">
+        <div className="sim-metric-box">
+          <p className="sim-metric-label">Avg WT</p>
+          <p className="sim-metric-value">{formatNumber(row.averageWaitingTime)}</p>
+        </div>
+        <div className="sim-metric-box">
+          <p className="sim-metric-label">Avg TAT</p>
+          <p className="sim-metric-value">{formatNumber(row.averageTurnaroundTime)}</p>
+        </div>
+        <div className="sim-metric-box">
+          <p className="sim-metric-label">Makespan</p>
+          <p className="sim-metric-value">{formatNumber(row.makespan, 0)}</p>
+        </div>
+        <div className="sim-metric-box">
+          <p className="sim-metric-label">Throughput</p>
+          <p className="sim-metric-value">{formatNumber(row.throughput, 3)}</p>
+        </div>
+        <div className="sim-metric-box">
+          <p className="sim-metric-label">Context Switches</p>
+          <p className="sim-metric-value">{row.contextSwitches}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function PairComparisonView({
+  comparisonResult,
+  pairPlaybackMap,
+  isPairSimulating
+}) {
+  const rows = comparisonResult?.rows || [];
+
+  if (rows.length < 2) {
+    return null;
+  }
+
+  const firstRow = rows[0];
+  const secondRow = rows[1];
+  const firstPlayback = pairPlaybackMap?.[firstRow.algorithm];
+  const secondPlayback = pairPlaybackMap?.[secondRow.algorithm];
+
+  return (
+    <section className="space-y-5">
+      <section className="sim-panel">
+        <h2 className="sim-section-title">Detailed Comparison</h2>
+        <ComparisonGanttCard
+          activeProcessId={
+            isPairSimulating ? firstPlayback?.activeProcessId || null : null
+          }
+          displayedTimeline={isPairSimulating ? firstPlayback?.timeline || [] : firstRow.timeline}
+          isPairSimulating={isPairSimulating}
+          row={firstRow}
+        />
+        <ComparisonGanttCard
+          activeProcessId={
+            isPairSimulating ? secondPlayback?.activeProcessId || null : null
+          }
+          displayedTimeline={
+            isPairSimulating ? secondPlayback?.timeline || [] : secondRow.timeline
+          }
+          isPairSimulating={isPairSimulating}
+          row={secondRow}
+        />
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-2">
+        <ResultCard
+          activeProcessId={isPairSimulating ? firstPlayback?.activeProcessId || null : null}
+          isPairSimulating={isPairSimulating}
+          row={firstRow}
+        />
+        <ResultCard
+          activeProcessId={isPairSimulating ? secondPlayback?.activeProcessId || null : null}
+          isPairSimulating={isPairSimulating}
+          row={secondRow}
+        />
+      </section>
+    </section>
+  );
+}
