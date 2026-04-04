@@ -13,6 +13,8 @@ export default function Controls({
   timeQuantum,
   showPriorityColumn,
   showIoColumn,
+  onLoadCsv,
+  onSaveCsv,
   onAlgorithmChange,
   onTimeQuantumChange,
   onTogglePriorityColumn,
@@ -22,7 +24,57 @@ export default function Controls({
 
   return (
     <div>
-      <h2 className="sim-section-title">Configuration</h2>
+      <div className="sim-section-head">
+        <h2 className="sim-section-title">Configuration</h2>
+        <div className="sim-config-actions">
+          <button
+            aria-label="Load CSV"
+            className="sim-toolbar-btn sim-toolbar-btn-secondary"
+            title="Load CSV"
+            type="button"
+            onClick={onLoadCsv}
+          >
+            <svg
+              fill="none"
+              height="16"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+              width="16"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <path d="M7 10l5 5 5-5" />
+              <path d="M12 15V3" />
+            </svg>
+            <span>Load</span>
+          </button>
+          <button
+            aria-label="Save CSV"
+            className="sim-toolbar-btn"
+            title="Save CSV"
+            type="button"
+            onClick={onSaveCsv}
+          >
+            <svg
+              fill="none"
+              height="16"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+              width="16"
+            >
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <path d="M17 21v-8H7v8" />
+              <path d="M7 3v5h8" />
+            </svg>
+            <span>Save</span>
+          </button>
+        </div>
+      </div>
 
       <div className="sim-row">
         <div className="sim-field">
@@ -79,7 +131,7 @@ export default function Controls({
             type="checkbox"
             onChange={(event) => onToggleIoColumn(event.target.checked)}
           />
-          Add Input/Output Column
+          Enable I/O Mode (CPU1-I/O-CPU2)
         </label>
       </div>
     </div>

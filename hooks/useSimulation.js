@@ -10,6 +10,10 @@ import {
   saveCurrentSimulationToSession,
   saveNamedSimulation
 } from "@/services/simulationService";
+import {
+  buildProcessTableCsv,
+  parseProcessTableCsv
+} from "@/services/processCsv";
 
 const DEFAULT_ALGORITHM = "fcfs";
 const DEFAULT_QUANTUM = "2";
@@ -28,7 +32,8 @@ const createEmptyProcess = (id) => ({
   arrivalTime: "",
   burstTime: "",
   priority: "",
-  ioTime: ""
+  ioTime: "",
+  cpu2Time: ""
 });
 
 const normalizeLoadedProcesses = (processes) => {
@@ -53,17 +58,28 @@ const normalizeLoadedProcesses = (processes) => {
     ioTime:
       process.ioTime === null || process.ioTime === undefined
         ? ""
-        : String(process.ioTime)
+        : String(process.ioTime),
+    cpu2Time:
+      process.cpu2Time === null || process.cpu2Time === undefined
+        ? ""
+        : String(process.cpu2Time)
   }));
 };
 
-const getRunnableProcesses = (processes, showPriorityColumn) => {
+const getActiveProcessRows = (processes, { showPriorityColumn, showIoColumn }) => {
   const activeRows = processes.filter((process) => {
+    const baseColumnsHaveData =
+      String(process.arrivalTime).trim() !== "" || String(process.burstTime).trim() !== "";
+    const priorityHasData =
+      showPriorityColumn && String(process.priority).trim() !== "";
+    const ioModeHasData =
+      showIoColumn &&
+      (String(process.ioTime).trim() !== "" || String(process.cpu2Time).trim() !== "");
+
     return (
-      String(process.arrivalTime).trim() !== "" ||
-      String(process.burstTime).trim() !== "" ||
-      String(process.priority).trim() !== "" ||
-      String(process.ioTime).trim() !== ""
+      baseColumnsHaveData ||
+      priorityHasData ||
+      ioModeHasData
     );
   });
 
@@ -71,8 +87,116 @@ const getRunnableProcesses = (processes, showPriorityColumn) => {
     id: process.id,
     arrivalTime: String(process.arrivalTime).trim(),
     burstTime: String(process.burstTime).trim(),
-    priority: showPriorityColumn ? String(process.priority).trim() : "0"
+    priority: String(process.priority).trim(),
+    ioTime: String(process.ioTime).trim(),
+    cpu2Time: String(process.cpu2Time).trim()
   }));
+};
+
+const isNonNegativeIntegerString = (value) => /^\d+$/.test(value);
+
+const isPositiveIntegerString = (value) => /^[1-9]\d*$/.test(value);
+
+const sanitizeCsvFileName = (value) => {
+  const fallbackName = "process-table.csv";
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) {
+    return fallbackName;
+  }
+
+  const sanitizedBase = trimmed
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!sanitizedBase) {
+    return fallbackName;
+  }
+
+  return sanitizedBase.toLowerCase().endsWith(".csv")
+    ? sanitizedBase
+    : `${sanitizedBase}.csv`;
+};
+
+const buildValidatedRunnableProcesses = ({
+  processes,
+  showPriorityColumn,
+  showIoColumn
+}) => {
+  const activeRows = getActiveProcessRows(processes, {
+    showPriorityColumn,
+    showIoColumn
+  });
+  if (!activeRows.length) {
+    return {
+      error:
+        "Please enter process values in the table before running the simulation."
+    };
+  }
+
+  const runnableProcesses = [];
+
+  for (const process of activeRows) {
+    if (process.arrivalTime === "" || process.burstTime === "") {
+      return {
+        error: `Please enter both Arrival Time and Burst Time for ${process.id}.`
+      };
+    }
+
+    if (!isNonNegativeIntegerString(process.arrivalTime)) {
+      return {
+        error: `Please enter a valid non-negative integer Arrival Time for ${process.id}.`
+      };
+    }
+
+    if (!isPositiveIntegerString(process.burstTime)) {
+      return {
+        error: `Please enter a valid Burst Time (> 0 integer) for ${process.id}.`
+      };
+    }
+
+    if (showPriorityColumn && process.priority !== "" && !isNonNegativeIntegerString(process.priority)) {
+      return {
+        error: `Please enter a valid non-negative integer Priority for ${process.id}.`
+      };
+    }
+
+    if (showIoColumn && process.ioTime === "") {
+      return {
+        error: `Please enter I/O Time for ${process.id}.`
+      };
+    }
+
+    if (showIoColumn && !isNonNegativeIntegerString(process.ioTime)) {
+      return {
+        error: `Please enter a valid non-negative integer I/O Time for ${process.id}.`
+      };
+    }
+
+    if (showIoColumn && process.cpu2Time === "") {
+      return {
+        error: `Please enter CPU2 Time for ${process.id}.`
+      };
+    }
+
+    if (showIoColumn && !isPositiveIntegerString(process.cpu2Time)) {
+      return {
+        error: `Please enter a valid CPU2 Time (> 0 integer) for ${process.id}.`
+      };
+    }
+
+    runnableProcesses.push({
+      id: process.id,
+      arrivalTime: process.arrivalTime,
+      burstTime: process.burstTime,
+      ioTime: showIoColumn ? process.ioTime : "0",
+      cpu2Time: showIoColumn ? process.cpu2Time : "0",
+      priority:
+        showPriorityColumn && process.priority !== "" ? process.priority : "0"
+    });
+  }
+
+  return { runnableProcesses };
 };
 
 const getPlaybackDelayMs = (segment) => {
@@ -126,6 +250,61 @@ export default function useSimulation() {
     setPlaybackTimeline([]);
     setActiveProcessId(null);
     setIsSimulating(false);
+  };
+
+  const showInputPrompt = (message) => {
+    setError(message);
+    if (typeof window !== "undefined") {
+      window.alert(message);
+    }
+  };
+
+  const importProcessesFromCsv = (csvText) => {
+    try {
+      const parsedCsv = parseProcessTableCsv(csvText);
+
+      setProcesses(normalizeLoadedProcesses(parsedCsv.processes));
+      setShowPriorityColumn(parsedCsv.showPriorityColumn);
+      setShowIoColumn(parsedCsv.showIoColumn);
+      clearSimulationOutput();
+      setError("");
+      return true;
+    } catch (csvError) {
+      showInputPrompt(csvError.message || "Failed to import CSV.");
+      return false;
+    }
+  };
+
+  const downloadProcessesCsv = (fileName = "process-table.csv") => {
+    try {
+      const csvText = buildProcessTableCsv({
+        processes,
+        showPriorityColumn,
+        showIoColumn
+      });
+
+      if (typeof document === "undefined") {
+        return false;
+      }
+
+      const fileBlob = new Blob([csvText], {
+        type: "text/csv;charset=utf-8"
+      });
+      const downloadUrl = URL.createObjectURL(fileBlob);
+      const link = document.createElement("a");
+
+      link.href = downloadUrl;
+      link.download = sanitizeCsvFileName(fileName);
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+      return true;
+    } catch (csvError) {
+      showInputPrompt(csvError.message || "Failed to export CSV.");
+      return false;
+    }
   };
 
   const runPlayback = (fullTimeline) => {
@@ -331,27 +510,28 @@ export default function useSimulation() {
   };
 
   const runCurrentSimulation = () => {
+    const { runnableProcesses, error: validationError } = buildValidatedRunnableProcesses({
+      processes,
+      showPriorityColumn,
+      showIoColumn
+    });
+
+    if (validationError) {
+      showInputPrompt(validationError);
+      return false;
+    }
+
+    if (algorithm === "round_robin" && !isPositiveIntegerString(String(timeQuantum).trim())) {
+      showInputPrompt("Please enter a valid Time Quantum (> 0 integer) for Round Robin.");
+      return false;
+    }
+
     try {
-      const runnableProcesses = getRunnableProcesses(processes, showPriorityColumn);
-      if (!runnableProcesses.length) {
-        setError("Please enter at least one process before simulation.");
-        return false;
-      }
-
-      for (const process of runnableProcesses) {
-        if (process.arrivalTime === "" || process.burstTime === "") {
-          setError(`Please fill both Arrival Time and Burst Time for ${process.id}.`);
-          return false;
-        }
-        if (showPriorityColumn && process.priority === "") {
-          process.priority = "0";
-        }
-      }
-
       const result = runSimulation({
         processes: runnableProcesses,
         algorithm,
-        timeQuantum
+        timeQuantum,
+        useIoBursts: showIoColumn
       });
 
       if (comparisonResult?.mode === "selected" && comparisonResult.rows?.length === 2) {
@@ -359,7 +539,8 @@ export default function useSimulation() {
         const pairComparison = runAlgorithmComparisonBySelection({
           processes: runnableProcesses,
           timeQuantum,
-          algorithmIds: selectedAlgorithmIds
+          algorithmIds: selectedAlgorithmIds,
+          useIoBursts: showIoColumn
         });
 
         setSimulationResult(null);
@@ -379,41 +560,45 @@ export default function useSimulation() {
       runPlayback(result.timeline || []);
       return true;
     } catch (simulationError) {
-      setError(simulationError.message || "Failed to run simulation.");
+      showInputPrompt(simulationError.message || "Failed to run simulation.");
       return false;
     }
   };
 
   const runComparison = (selectedAlgorithmIds = null) => {
+    const { runnableProcesses, error: validationError } = buildValidatedRunnableProcesses({
+      processes,
+      showPriorityColumn,
+      showIoColumn
+    });
+
+    if (validationError) {
+      showInputPrompt(validationError);
+      return false;
+    }
+
+    const hasSelectedAlgorithms =
+      Array.isArray(selectedAlgorithmIds) && selectedAlgorithmIds.length;
+    const shouldValidateQuantum =
+      !hasSelectedAlgorithms || selectedAlgorithmIds.includes("round_robin");
+
+    if (shouldValidateQuantum && !isPositiveIntegerString(String(timeQuantum).trim())) {
+      showInputPrompt("Please enter a valid Time Quantum (> 0 integer) for Round Robin.");
+      return false;
+    }
+
     try {
-      const runnableProcesses = getRunnableProcesses(processes, showPriorityColumn);
-      if (!runnableProcesses.length) {
-        setError("Please enter at least one process before comparison.");
-        return false;
-      }
-
-      for (const process of runnableProcesses) {
-        if (process.arrivalTime === "" || process.burstTime === "") {
-          setError(`Please fill both Arrival Time and Burst Time for ${process.id}.`);
-          return false;
-        }
-        if (showPriorityColumn && process.priority === "") {
-          process.priority = "0";
-        }
-      }
-
-      const hasSelectedAlgorithms =
-        Array.isArray(selectedAlgorithmIds) && selectedAlgorithmIds.length;
-
       const comparison = hasSelectedAlgorithms
         ? runAlgorithmComparisonBySelection({
             processes: runnableProcesses,
             timeQuantum,
-            algorithmIds: selectedAlgorithmIds
+            algorithmIds: selectedAlgorithmIds,
+            useIoBursts: showIoColumn
           })
         : runAlgorithmComparison({
             processes: runnableProcesses,
-            timeQuantum
+            timeQuantum,
+            useIoBursts: showIoColumn
           });
       setComparisonResult(comparison);
       clearPairPlaybackTimers();
@@ -431,7 +616,7 @@ export default function useSimulation() {
       setError("");
       return true;
     } catch (comparisonError) {
-      setError(comparisonError.message || "Failed to compare algorithms.");
+      showInputPrompt(comparisonError.message || "Failed to compare algorithms.");
       return false;
     }
   };
@@ -516,6 +701,8 @@ export default function useSimulation() {
     runComparison,
     clearComparison,
     resetAll,
-    saveSimulation
+    saveSimulation,
+    importProcessesFromCsv,
+    downloadProcessesCsv
   };
 }

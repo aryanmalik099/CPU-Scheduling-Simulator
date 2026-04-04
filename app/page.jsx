@@ -36,14 +36,14 @@ export default function HomePage() {
     runComparison,
     clearComparison,
     resetAll,
-    saveSimulation
+    importProcessesFromCsv,
+    downloadProcessesCsv
   } = useSimulation();
 
-  const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
-  const [saveName, setSaveName] = useState("");
   const [isCompareMenuOpen, setIsCompareMenuOpen] = useState(false);
 
   const compareMenuRef = useRef(null);
+  const csvInputRef = useRef(null);
 
   const otherAlgorithmOptions = useMemo(
     () => ALGORITHM_OPTIONS.filter((option) => option.id !== algorithm),
@@ -66,11 +66,41 @@ export default function HomePage() {
     };
   }, []);
 
-  const handleSave = () => {
-    const saved = saveSimulation(saveName);
-    if (saved) {
-      setIsSaveDialogOpen(false);
-      setSaveName("");
+  const handleCsvImportClick = () => {
+    csvInputRef.current?.click();
+  };
+
+  const handleCsvSaveClick = () => {
+    if (typeof window === "undefined") {
+      downloadProcessesCsv();
+      return;
+    }
+
+    const suggestedName = "process-table.csv";
+    const userInput = window.prompt("Enter file name for CSV export:", suggestedName);
+
+    if (userInput === null) {
+      return;
+    }
+
+    downloadProcessesCsv(userInput);
+  };
+
+  const handleCsvFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    try {
+      const csvText = await file.text();
+      importProcessesFromCsv(csvText);
+    } catch {
+      if (typeof window !== "undefined") {
+        window.alert("Failed to read the selected CSV file.");
+      }
     }
   };
 
@@ -103,6 +133,8 @@ export default function HomePage() {
               showIoColumn={showIoColumn}
               showPriorityColumn={showPriorityColumn}
               timeQuantum={timeQuantum}
+              onLoadCsv={handleCsvImportClick}
+              onSaveCsv={handleCsvSaveClick}
               onAlgorithmChange={setAlgorithm}
               onTimeQuantumChange={setTimeQuantum}
               onToggleIoColumn={setShowIoColumn}
@@ -129,31 +161,6 @@ export default function HomePage() {
                 <button className="sim-btn sim-btn-danger" type="button" onClick={resetAll}>
                   Reset
                 </button>
-
-                {simulationResult ? (
-                  <button
-                    aria-label="Save simulation"
-                    className="sim-icon-btn sim-icon-btn-save"
-                    title="Save simulation"
-                    type="button"
-                    onClick={() => setIsSaveDialogOpen(true)}
-                  >
-                    <svg
-                      fill="none"
-                      height="18"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                      width="18"
-                    >
-                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                      <path d="M17 21v-8H7v8" />
-                      <path d="M7 3v5h8" />
-                    </svg>
-                  </button>
-                ) : null}
               </div>
 
               <div className="sim-compare-actions">
@@ -213,6 +220,14 @@ export default function HomePage() {
                 ) : null}
               </div>
             </div>
+
+            <input
+              ref={csvInputRef}
+              accept=".csv,text/csv"
+              hidden
+              type="file"
+              onChange={handleCsvFileChange}
+            />
           </section>
 
           <section className="space-y-5">
@@ -242,42 +257,6 @@ export default function HomePage() {
             )}
           </section>
         </div>
-
-        {isSaveDialogOpen ? (
-          <div
-            aria-modal="true"
-            className="sim-modal-backdrop"
-            role="dialog"
-            onClick={() => setIsSaveDialogOpen(false)}
-          >
-            <div className="sim-modal" onClick={(event) => event.stopPropagation()}>
-              <h3 className="sim-modal-title">Save Simulation</h3>
-              <p className="sim-modal-subtitle">
-                Enter a name for this simulation run.
-              </p>
-              <input
-                autoFocus
-                className="sim-input mt-3"
-                placeholder="e.g. SRTF Test 1"
-                type="text"
-                value={saveName}
-                onChange={(event) => setSaveName(event.target.value)}
-              />
-              <div className="sim-row mt-3">
-                <button className="sim-btn" type="button" onClick={handleSave}>
-                  Save
-                </button>
-                <button
-                  className="sim-btn sim-btn-secondary"
-                  type="button"
-                  onClick={() => setIsSaveDialogOpen(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </div>
     </main>
   );

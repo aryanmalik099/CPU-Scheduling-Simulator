@@ -3,6 +3,7 @@ import sjf from "@/lib/algorithms/sjf";
 import srtf from "@/lib/algorithms/srtf";
 import roundRobin from "@/lib/algorithms/roundRobin";
 import priorityScheduling from "@/lib/algorithms/priority";
+import ioAwareScheduler from "@/lib/algorithms/ioAwareScheduler";
 
 const SESSION_KEY = "scheduler_sim_current";
 const SAVED_KEY = "scheduler_sim_saved";
@@ -58,15 +59,28 @@ const normalizeProcesses = (processes) =>
         ? 0
         : Number(process.priority);
 
+    const cpu1Value = Number(process.burstTime);
+    const ioValue =
+      process.ioTime === "" || process.ioTime === null || process.ioTime === undefined
+        ? 0
+        : Number(process.ioTime);
+    const cpu2Value =
+      process.cpu2Time === "" || process.cpu2Time === null || process.cpu2Time === undefined
+        ? 0
+        : Number(process.cpu2Time);
+
     return {
       id: process.id,
       arrivalTime: Number(process.arrivalTime),
-      burstTime: Number(process.burstTime),
+      burstTime: cpu1Value,
+      cpu1Time: cpu1Value,
+      ioTime: Number.isFinite(ioValue) ? ioValue : NaN,
+      cpu2Time: Number.isFinite(cpu2Value) ? cpu2Value : NaN,
       priority: Number.isFinite(priorityValue) ? priorityValue : 0
     };
   });
 
-const validateSimulationInput = ({ processes, algorithm, timeQuantum }) => {
+const validateBaseInput = ({ processes, algorithm, timeQuantum }) => {
   if (!Array.isArray(processes) || !processes.length) {
     throw new Error("Add at least one process to run the simulation.");
   }
@@ -74,6 +88,16 @@ const validateSimulationInput = ({ processes, algorithm, timeQuantum }) => {
   if (!ALGORITHM_RUNNERS[algorithm]) {
     throw new Error("Please select a valid scheduling algorithm.");
   }
+
+  if (algorithm === "round_robin") {
+    if (!isWholeNumber(timeQuantum) || timeQuantum <= 0) {
+      throw new Error("Round Robin requires a positive integer time quantum.");
+    }
+  }
+};
+
+const validateSimulationInput = ({ processes, algorithm, timeQuantum }) => {
+  validateBaseInput({ processes, algorithm, timeQuantum });
 
   for (const process of processes) {
     if (!isWholeNumber(process.arrivalTime) || process.arrivalTime < 0) {
@@ -86,10 +110,26 @@ const validateSimulationInput = ({ processes, algorithm, timeQuantum }) => {
       throw new Error(`Invalid priority for ${process.id}.`);
     }
   }
+};
 
-  if (algorithm === "round_robin") {
-    if (!isWholeNumber(timeQuantum) || timeQuantum <= 0) {
-      throw new Error("Round Robin requires a positive integer time quantum.");
+const validateIoSimulationInput = ({ processes, algorithm, timeQuantum }) => {
+  validateBaseInput({ processes, algorithm, timeQuantum });
+
+  for (const process of processes) {
+    if (!isWholeNumber(process.arrivalTime) || process.arrivalTime < 0) {
+      throw new Error(`Invalid arrival time for ${process.id}.`);
+    }
+    if (!isWholeNumber(process.cpu1Time) || process.cpu1Time <= 0) {
+      throw new Error(`Invalid CPU1 time for ${process.id}.`);
+    }
+    if (!isWholeNumber(process.ioTime) || process.ioTime < 0) {
+      throw new Error(`Invalid I/O time for ${process.id}.`);
+    }
+    if (!isWholeNumber(process.cpu2Time) || process.cpu2Time <= 0) {
+      throw new Error(`Invalid CPU2 time for ${process.id}.`);
+    }
+    if (!isWholeNumber(process.priority) || process.priority < 0) {
+      throw new Error(`Invalid priority for ${process.id}.`);
     }
   }
 };
@@ -140,12 +180,19 @@ const getMakespan = (timeline) => {
   return timeline[timeline.length - 1].end;
 };
 
-const executeAlgorithm = ({ processes, algorithm, timeQuantum }) => {
-  const runner = ALGORITHM_RUNNERS[algorithm];
-  const result =
-    algorithm === "round_robin"
-      ? runner(processes, timeQuantum)
-      : runner(processes);
+const executeAlgorithm = ({ processes, algorithm, timeQuantum, useIoBursts }) => {
+  let result;
+
+  if (useIoBursts) {
+    result = ioAwareScheduler(processes, algorithm, timeQuantum);
+  } else {
+    const runner = ALGORITHM_RUNNERS[algorithm];
+    result =
+      algorithm === "round_robin"
+        ? runner(processes, timeQuantum)
+        : runner(processes);
+  }
+
   const metrics = calculateAverages(result.processes);
   const makespan = getMakespan(result.timeline);
   const throughput = makespan > 0 ? result.processes.length / makespan : 0;
@@ -160,20 +207,31 @@ const executeAlgorithm = ({ processes, algorithm, timeQuantum }) => {
   };
 };
 
-export const runSimulation = ({ processes, algorithm, timeQuantum }) => {
+export const runSimulation = ({
+  processes,
+  algorithm,
+  timeQuantum,
+  useIoBursts = false
+}) => {
   const normalizedProcesses = normalizeProcesses(processes);
   const normalizedQuantum = Number(timeQuantum);
 
-  validateSimulationInput({
+  const validationInput = {
     processes: normalizedProcesses,
     algorithm,
     timeQuantum: normalizedQuantum
-  });
+  };
+  if (useIoBursts) {
+    validateIoSimulationInput(validationInput);
+  } else {
+    validateSimulationInput(validationInput);
+  }
 
   const result = executeAlgorithm({
     processes: normalizedProcesses,
     algorithm,
-    timeQuantum: normalizedQuantum
+    timeQuantum: normalizedQuantum,
+    useIoBursts
   });
 
   return {
@@ -189,7 +247,11 @@ export const runSimulation = ({ processes, algorithm, timeQuantum }) => {
   };
 };
 
-export const runAlgorithmComparison = ({ processes, timeQuantum }) => {
+export const runAlgorithmComparison = ({
+  processes,
+  timeQuantum,
+  useIoBursts = false
+}) => {
   const normalizedProcesses = normalizeProcesses(processes);
   const normalizedQuantum = Number(timeQuantum);
 
@@ -197,17 +259,23 @@ export const runAlgorithmComparison = ({ processes, timeQuantum }) => {
     throw new Error("Add at least one process to compare algorithms.");
   }
 
-  validateSimulationInput({
+  const validationInput = {
     processes: normalizedProcesses,
     algorithm: "round_robin",
     timeQuantum: normalizedQuantum
-  });
+  };
+  if (useIoBursts) {
+    validateIoSimulationInput(validationInput);
+  } else {
+    validateSimulationInput(validationInput);
+  }
 
   const comparisons = ALGORITHM_OPTIONS.map((algorithmOption) => {
     const execution = executeAlgorithm({
       processes: normalizedProcesses,
       algorithm: algorithmOption.id,
-      timeQuantum: normalizedQuantum
+      timeQuantum: normalizedQuantum,
+      useIoBursts
     });
 
     return {
@@ -237,7 +305,8 @@ export const runAlgorithmComparison = ({ processes, timeQuantum }) => {
 export const runAlgorithmComparisonBySelection = ({
   processes,
   timeQuantum,
-  algorithmIds
+  algorithmIds,
+  useIoBursts = false
 }) => {
   const normalizedProcesses = normalizeProcesses(processes);
   const normalizedQuantum = Number(timeQuantum);
@@ -258,11 +327,16 @@ export const runAlgorithmComparisonBySelection = ({
     if (!isValidAlgorithm(algorithmId)) {
       throw new Error("Invalid algorithm selected for comparison.");
     }
-    validateSimulationInput({
+    const validationInput = {
       processes: normalizedProcesses,
       algorithm: algorithmId,
       timeQuantum: normalizedQuantum
-    });
+    };
+    if (useIoBursts) {
+      validateIoSimulationInput(validationInput);
+    } else {
+      validateSimulationInput(validationInput);
+    }
   }
 
   const comparisons = uniqueAlgorithmIds.map((algorithmId) => {
@@ -270,7 +344,8 @@ export const runAlgorithmComparisonBySelection = ({
     const execution = executeAlgorithm({
       processes: normalizedProcesses,
       algorithm: algorithmId,
-      timeQuantum: normalizedQuantum
+      timeQuantum: normalizedQuantum,
+      useIoBursts
     });
 
     return {

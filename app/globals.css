@@ -72,6 +72,24 @@ h4 {
   font-weight: 700;
 }
 
+.sim-section-head {
+  margin-bottom: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.sim-section-head .sim-section-title {
+  margin-bottom: 0;
+}
+
+.sim-config-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .sim-row {
   display: flex;
   flex-wrap: wrap;
@@ -636,6 +654,35 @@ h4 {
   background: #5a616e;
 }
 
+.sim-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.2rem;
+  border: 1px solid #2e8b34;
+  border-radius: 0.32rem;
+  background: #3fae47;
+  color: #fff;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.sim-toolbar-btn:hover {
+  background: #35983d;
+}
+
+.sim-toolbar-btn-secondary {
+  border-color: #6b7280;
+  background: #6b7280;
+}
+
+.sim-toolbar-btn-secondary:hover {
+  background: #5a616e;
+}
+
 @keyframes simPulse {
   from {
     box-shadow: inset 0 0 0 2px rgba(30, 144, 255, 0.68);
@@ -687,6 +734,20 @@ h4 {
 
   .sim-section-title {
     font-size: 1.03rem;
+  }
+
+  .sim-section-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sim-config-actions {
+    width: 100%;
+  }
+
+  .sim-toolbar-btn {
+    flex: 1 1 0;
+    justify-content: center;
   }
 
   .sim-btn {

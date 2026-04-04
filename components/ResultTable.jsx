@@ -3,6 +3,15 @@
 const formatMetric = (value) => value.toFixed(2);
 
 export default function ResultTable({ simulationResult, activeProcessId, isSimulating }) {
+  const showIoBreakdown = Boolean(
+    simulationResult?.processes?.some(
+      (process) =>
+        typeof process.cpu1Time === "number" ||
+        typeof process.ioTime === "number" ||
+        typeof process.cpu2Time === "number"
+    )
+  );
+
   return (
     <section className="sim-panel">
       <h2 className="sim-section-title">Results</h2>
@@ -17,7 +26,10 @@ export default function ResultTable({ simulationResult, activeProcessId, isSimul
                 <tr>
                   <th>Process ID</th>
                   <th>AT</th>
-                  <th>BT</th>
+                  {showIoBreakdown ? <th>CPU1</th> : null}
+                  {showIoBreakdown ? <th>I/O</th> : null}
+                  {showIoBreakdown ? <th>CPU2</th> : null}
+                  <th>{showIoBreakdown ? "Total BT" : "BT"}</th>
                   <th>CT</th>
                   <th>TAT</th>
                   <th>WT</th>
@@ -33,6 +45,9 @@ export default function ResultTable({ simulationResult, activeProcessId, isSimul
                   >
                     <td>{process.id}</td>
                     <td>{process.arrivalTime}</td>
+                    {showIoBreakdown ? <td>{process.cpu1Time ?? "-"}</td> : null}
+                    {showIoBreakdown ? <td>{process.ioTime ?? "-"}</td> : null}
+                    {showIoBreakdown ? <td>{process.cpu2Time ?? "-"}</td> : null}
                     <td>{process.burstTime}</td>
                     <td>{process.completionTime}</td>
                     <td>{process.turnaroundTime}</td>

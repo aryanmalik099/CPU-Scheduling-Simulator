@@ -18,9 +18,10 @@ export default function ProcessTable({
             <tr>
               <th>Process ID</th>
               <th>Arrival Time</th>
-              <th>Burst Time</th>
-              {showPriorityColumn ? <th>Priority</th> : null}
+              <th>{showIoColumn ? "CPU1 Time" : "Burst Time"}</th>
               {showIoColumn ? <th>I/O Time</th> : null}
+              {showIoColumn ? <th>CPU2 Time</th> : null}
+              {showPriorityColumn ? <th>Priority</th> : null}
               <th className="sim-action-col" />
             </tr>
           </thead>
@@ -50,7 +51,7 @@ export default function ProcessTable({
                     <input
                       className="sim-input"
                       min="1"
-                      placeholder="1"
+                      placeholder={showIoColumn ? "CPU1" : "1"}
                       type="number"
                       value={process.burstTime}
                       onChange={(event) =>
@@ -58,20 +59,6 @@ export default function ProcessTable({
                       }
                     />
                   </td>
-                  {showPriorityColumn ? (
-                    <td>
-                      <input
-                        className="sim-input"
-                        min="0"
-                        placeholder="0"
-                        type="number"
-                        value={process.priority}
-                        onChange={(event) =>
-                          onFieldChange(process.id, "priority", event.target.value)
-                        }
-                      />
-                    </td>
-                  ) : null}
                   {showIoColumn ? (
                     <td>
                       <input
@@ -82,6 +69,34 @@ export default function ProcessTable({
                         value={process.ioTime}
                         onChange={(event) =>
                           onFieldChange(process.id, "ioTime", event.target.value)
+                        }
+                      />
+                    </td>
+                  ) : null}
+                  {showIoColumn ? (
+                    <td>
+                      <input
+                        className="sim-input"
+                        min="1"
+                        placeholder="CPU2"
+                        type="number"
+                        value={process.cpu2Time}
+                        onChange={(event) =>
+                          onFieldChange(process.id, "cpu2Time", event.target.value)
+                        }
+                      />
+                    </td>
+                  ) : null}
+                  {showPriorityColumn ? (
+                    <td>
+                      <input
+                        className="sim-input"
+                        min="0"
+                        placeholder="0"
+                        type="number"
+                        value={process.priority}
+                        onChange={(event) =>
+                          onFieldChange(process.id, "priority", event.target.value)
                         }
                       />
                     </td>

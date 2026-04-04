@@ -146,6 +146,15 @@ function ComparisonGanttCard({ row, displayedTimeline, activeProcessId, isPairSi
 }
 
 function ResultCard({ row, activeProcessId, isPairSimulating }) {
+  const showIoBreakdown = Boolean(
+    row?.processes?.some(
+      (process) =>
+        typeof process.cpu1Time === "number" ||
+        typeof process.ioTime === "number" ||
+        typeof process.cpu2Time === "number"
+    )
+  );
+
   return (
     <section className="sim-panel">
       <h3 className="sim-section-title">{getAlgorithmTitle(row)}</h3>
@@ -156,7 +165,10 @@ function ResultCard({ row, activeProcessId, isPairSimulating }) {
             <tr>
               <th>Process ID</th>
               <th>AT</th>
-              <th>BT</th>
+              {showIoBreakdown ? <th>CPU1</th> : null}
+              {showIoBreakdown ? <th>I/O</th> : null}
+              {showIoBreakdown ? <th>CPU2</th> : null}
+              <th>{showIoBreakdown ? "Total BT" : "BT"}</th>
               <th>CT</th>
               <th>TAT</th>
               <th>WT</th>
@@ -172,6 +184,9 @@ function ResultCard({ row, activeProcessId, isPairSimulating }) {
                 >
                   <td>{process.id}</td>
                   <td>{process.arrivalTime}</td>
+                  {showIoBreakdown ? <td>{process.cpu1Time ?? "-"}</td> : null}
+                  {showIoBreakdown ? <td>{process.ioTime ?? "-"}</td> : null}
+                  {showIoBreakdown ? <td>{process.cpu2Time ?? "-"}</td> : null}
                   <td>{process.burstTime}</td>
                   <td>{process.completionTime}</td>
                   <td>{process.turnaroundTime}</td>
