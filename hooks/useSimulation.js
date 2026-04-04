@@ -402,7 +402,10 @@ export default function useSimulation() {
         }
       }
 
-      const comparison = Array.isArray(selectedAlgorithmIds) && selectedAlgorithmIds.length
+      const hasSelectedAlgorithms =
+        Array.isArray(selectedAlgorithmIds) && selectedAlgorithmIds.length;
+
+      const comparison = hasSelectedAlgorithms
         ? runAlgorithmComparisonBySelection({
             processes: runnableProcesses,
             timeQuantum,
@@ -413,14 +416,18 @@ export default function useSimulation() {
             timeQuantum
           });
       setComparisonResult(comparison);
-      clearPlaybackTimer();
-      setSimulationResult(null);
-      setPlaybackTimeline([]);
-      setActiveProcessId(null);
-      setIsSimulating(false);
       clearPairPlaybackTimers();
       setPairPlaybackMap({});
       setIsPairSimulating(false);
+
+      if (hasSelectedAlgorithms) {
+        clearPlaybackTimer();
+        setSimulationResult(null);
+        setPlaybackTimeline([]);
+        setActiveProcessId(null);
+        setIsSimulating(false);
+      }
+
       setError("");
       return true;
     } catch (comparisonError) {

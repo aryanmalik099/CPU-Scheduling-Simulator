@@ -183,27 +183,59 @@ function ResultCard({ row, activeProcessId, isPairSimulating }) {
         </table>
       </div>
 
-      <div className="sim-metrics sim-metrics-compare mt-3">
-        <div className="sim-metric-box">
-          <p className="sim-metric-label">Avg WT</p>
-          <p className="sim-metric-value">{formatNumber(row.averageWaitingTime)}</p>
-        </div>
-        <div className="sim-metric-box">
-          <p className="sim-metric-label">Avg TAT</p>
-          <p className="sim-metric-value">{formatNumber(row.averageTurnaroundTime)}</p>
-        </div>
-        <div className="sim-metric-box">
-          <p className="sim-metric-label">Makespan</p>
-          <p className="sim-metric-value">{formatNumber(row.makespan, 0)}</p>
-        </div>
-        <div className="sim-metric-box">
-          <p className="sim-metric-label">Throughput</p>
-          <p className="sim-metric-value">{formatNumber(row.throughput, 3)}</p>
-        </div>
-        <div className="sim-metric-box">
-          <p className="sim-metric-label">Context Switches</p>
-          <p className="sim-metric-value">{row.contextSwitches}</p>
-        </div>
+      <div className="sim-compare-metrics-line mt-3">
+        <span className="sim-compare-metric-item">
+          <svg
+            aria-hidden="true"
+            className="sim-compare-metric-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v6l4 2" />
+          </svg>
+          Avg WT: <strong>{formatNumber(row.averageWaitingTime)}</strong>
+        </span>
+        <span className="sim-compare-metric-item">
+          <svg
+            aria-hidden="true"
+            className="sim-compare-metric-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path d="M3 12a9 9 0 0 1 15.3-6.36" />
+            <path d="M18 3v4h-4" />
+            <path d="M21 12a9 9 0 0 1-15.3 6.36" />
+            <path d="M6 21v-4h4" />
+          </svg>
+          Avg TAT: <strong>{formatNumber(row.averageTurnaroundTime)}</strong>
+        </span>
+        <span className="sim-compare-metric-item">
+          <svg
+            aria-hidden="true"
+            className="sim-compare-metric-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path d="M4 16l5-5 4 3 7-7" />
+            <path d="M14 7h6v6" />
+          </svg>
+          Throughput: <strong>{formatNumber(row.throughput, 3)}</strong>
+        </span>
+        <span className="sim-compare-metric-item">
+          <svg
+            aria-hidden="true"
+            className="sim-compare-metric-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path d="M7 7h12" />
+            <path d="M15 3l4 4-4 4" />
+            <path d="M17 17H5" />
+            <path d="M9 13l-4 4 4 4" />
+          </svg>
+          Context Switches: <strong>{row.contextSwitches}</strong>
+        </span>
       </div>
     </section>
   );

@@ -298,6 +298,18 @@ h4 {
   gap: 0.6rem;
 }
 
+.sim-metrics-results {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  overflow-x: auto;
+}
+
+.sim-metrics-results .sim-metric-box {
+  flex: 1 1 0;
+  min-width: 180px;
+}
+
 .sim-metric-box {
   border: 1px solid #d2d2d2;
   border-radius: 0.35rem;
@@ -318,6 +330,44 @@ h4 {
 
 .sim-metrics-compare {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sim-compare-metrics-line {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  white-space: nowrap;
+}
+
+.sim-compare-metric-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  border: 1px solid #d2d2d2;
+  border-radius: 999px;
+  background: #f7f7f7;
+  padding: 0.34rem 0.7rem;
+  font-size: 0.88rem;
+  color: #4d4d4d;
+}
+
+.sim-compare-metric-icon {
+  width: 1.18rem;
+  height: 1.18rem;
+  flex-shrink: 0;
+  stroke: #1f2937;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sim-compare-metric-item strong {
+  color: #111;
+  font-size: 0.98rem;
+  line-height: 1;
 }
 
 .sim-subpanel {
@@ -669,5 +719,19 @@ h4 {
     left: 0;
     right: auto;
     width: 100%;
+  }
+
+  .sim-compare-metric-item {
+    font-size: 0.82rem;
+    padding: 0.3rem 0.58rem;
+  }
+
+  .sim-compare-metric-icon {
+    width: 1.08rem;
+    height: 1.08rem;
+  }
+
+  .sim-compare-metric-item strong {
+    font-size: 0.92rem;
   }
 }

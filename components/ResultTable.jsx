@@ -43,7 +43,7 @@ export default function ResultTable({ simulationResult, activeProcessId, isSimul
             </table>
           </div>
 
-          <div className="sim-metrics sm:grid-cols-2">
+          <div className="sim-metrics sim-metrics-results">
             <div className="sim-metric-box">
               <p className="sim-metric-label">Average Waiting Time</p>
               <p className="sim-metric-value">
@@ -55,6 +55,10 @@ export default function ResultTable({ simulationResult, activeProcessId, isSimul
               <p className="sim-metric-value">
                 {formatMetric(simulationResult.metrics.averageTurnaroundTime)}
               </p>
+            </div>
+            <div className="sim-metric-box">
+              <p className="sim-metric-label">Context Switches</p>
+              <p className="sim-metric-value">{simulationResult.contextSwitches ?? 0}</p>
             </div>
           </div>
         </>
