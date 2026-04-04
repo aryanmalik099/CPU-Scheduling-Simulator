@@ -22,8 +22,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className={`${manrope.variable} ${spaceGrotesk.variable}`}>
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${manrope.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
         {children}
         <SpeedInsights />
       </body>
