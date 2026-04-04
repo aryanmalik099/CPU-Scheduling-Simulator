@@ -11,6 +11,9 @@ const ALGORITHM_OPTIONS = [
 export default function Controls({
   algorithm,
   timeQuantum,
+  showValidationErrors,
+  timeQuantumError,
+  timeQuantumMax,
   showPriorityColumn,
   showIoColumn,
   onLoadCsv,
@@ -102,21 +105,32 @@ export default function Controls({
             </label>
             <input
               id="time-quantum"
-              className="sim-input"
+              aria-describedby={timeQuantumError ? "time-quantum-error" : undefined}
+              aria-invalid={Boolean(timeQuantumError)}
+              className={`sim-input ${timeQuantumError ? "sim-input-invalid" : ""}`}
+              inputMode="numeric"
+              max={timeQuantumMax}
               min="1"
+              placeholder={timeQuantumError ? timeQuantumError : "e.g. 2"}
+              title={timeQuantumError || undefined}
               type="number"
               value={timeQuantum}
               onChange={(event) => onTimeQuantumChange(event.target.value)}
             />
+            {showValidationErrors ? (
+              <span id="time-quantum-error" className="sim-sr-only">
+                {timeQuantumError}
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>
 
-      <div className="sim-row mt-3">
-        <label className="inline-flex items-center gap-2 text-sm text-[#222]">
+      <div className="sim-row sim-check-row mt-3">
+        <label className="sim-check-label">
           <input
             checked={showPriorityColumn}
-            className="h-4 w-4 accent-[#47a84b]"
+            className="sim-check-input"
             disabled={isPriorityForced}
             type="checkbox"
             onChange={(event) => onTogglePriorityColumn(event.target.checked)}
@@ -124,10 +138,10 @@ export default function Controls({
           Add Priority Column
         </label>
 
-        <label className="inline-flex items-center gap-2 text-sm text-[#222]">
+        <label className="sim-check-label">
           <input
             checked={showIoColumn}
-            className="h-4 w-4 accent-[#47a84b]"
+            className="sim-check-input"
             type="checkbox"
             onChange={(event) => onToggleIoColumn(event.target.checked)}
           />

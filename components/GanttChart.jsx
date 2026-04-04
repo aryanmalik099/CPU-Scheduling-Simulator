@@ -37,7 +37,7 @@ export default function GanttChart({
       <div className="flex items-center justify-between gap-2">
         <h2 className="sim-section-title !mb-0">Gantt Chart</h2>
         {isSimulating ? (
-          <span className="sim-live-badge">
+          <span aria-atomic="true" aria-live="polite" className="sim-live-badge" role="status">
             Running: {activeProcessId || "Idle"}
           </span>
         ) : null}
@@ -114,8 +114,8 @@ function Chart({ timeline, fullTimeline, activeProcessId, isSimulating }) {
                       left: `${startPx}px`,
                       width: `${widthPx}px`,
                       background: isIdle
-                        ? "#d8d8d8"
-                        : `linear-gradient(180deg, #ffffff99 0%, ${color} 24%, ${color} 100%)`
+                        ? "var(--gantt-idle-bg)"
+                        : `linear-gradient(180deg, var(--gantt-block-highlight) 0%, ${color} 24%, ${color} 100%)`
                     }}
                     title={`${segment.pid} [${segment.start} - ${segment.end}]`}
                   >
@@ -150,16 +150,13 @@ function Chart({ timeline, fullTimeline, activeProcessId, isSimulating }) {
       <div className="sim-legend">
         {Object.keys(colorMap).map((processId) => (
           <span key={processId} className="sim-legend-item">
-            <span
-              className="h-2.5 w-2.5 rounded-full border border-[#a9a9a9]"
-              style={{ backgroundColor: colorMap[processId] }}
-            />
+            <span className="sim-legend-dot" style={{ backgroundColor: colorMap[processId] }} />
             {processId}
           </span>
         ))}
         {fullTimeline.some((segment) => segment.isIdle) ? (
           <span className="sim-legend-item">
-            <span className="h-2.5 w-2.5 rounded-full border border-[#a9a9a9] bg-[#d8d8d8]" />
+            <span className="sim-legend-dot sim-legend-dot-idle" />
             Idle
           </span>
         ) : null}

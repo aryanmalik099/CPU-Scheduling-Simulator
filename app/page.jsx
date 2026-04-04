@@ -7,8 +7,49 @@ import GanttChart from "@/components/GanttChart";
 import PairComparisonView from "@/components/PairComparisonView";
 import ProcessTable from "@/components/ProcessTable";
 import ResultTable from "@/components/ResultTable";
+import ThemeToggle from "@/components/ThemeToggle";
 import useSimulation from "@/hooks/useSimulation";
 import { ALGORITHM_OPTIONS } from "@/services/simulationService";
+
+const THEME_STORAGE_KEY = "sim-theme";
+const LEGACY_THEME_STORAGE_KEY = "sim-theme-v2";
+const DEFAULT_THEME = "light";
+const DARK_THEME = "dark";
+
+const THEME_COLORS = {
+  light: "#eef2f7",
+  dark: "#101112"
+};
+
+const normalizeTheme = (value) => {
+  if (value === "light") {
+    return "light";
+  }
+  if (typeof value === "string" && value.startsWith("dark")) {
+    return "dark";
+  }
+  return null;
+};
+
+const applyThemeToDocument = (nextTheme) => {
+  if (typeof document === "undefined") {
+    return;
+  }
+
+  document.documentElement.setAttribute("data-theme", nextTheme);
+  let themeMetaTag = document.querySelector('meta[name="theme-color"]');
+
+  if (!themeMetaTag) {
+    themeMetaTag = document.createElement("meta");
+    themeMetaTag.setAttribute("name", "theme-color");
+    document.head.appendChild(themeMetaTag);
+  }
+
+  themeMetaTag.setAttribute(
+    "content",
+    THEME_COLORS[nextTheme] || THEME_COLORS.light
+  );
+};
 
 export default function HomePage() {
   const {
@@ -25,6 +66,9 @@ export default function HomePage() {
     activeProcessId,
     isSimulating,
     error,
+    fieldErrors,
+    timeQuantumError,
+    limits,
     addProcessRow,
     updateProcessField,
     deleteProcessRow,
@@ -37,10 +81,14 @@ export default function HomePage() {
     clearComparison,
     resetAll,
     importProcessesFromCsv,
-    downloadProcessesCsv
+    downloadProcessesCsv,
+    setErrorMessage
   } = useSimulation();
 
   const [isCompareMenuOpen, setIsCompareMenuOpen] = useState(false);
+  const [theme, setTheme] = useState("light");
+  const [hasMounted, setHasMounted] = useState(false);
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
 
   const compareMenuRef = useRef(null);
   const csvInputRef = useRef(null);
@@ -49,6 +97,36 @@ export default function HomePage() {
     () => ALGORITHM_OPTIONS.filter((option) => option.id !== algorithm),
     [algorithm]
   );
+  const liveStatusMessage = useMemo(() => {
+    if (error) {
+      return `Error: ${error}`;
+    }
+
+    if (isPairSimulating) {
+      return "Comparison playback is running.";
+    }
+
+    if (isSimulating) {
+      return `Simulation is running. Active process: ${activeProcessId || "Idle"}.`;
+    }
+
+    if (comparisonResult) {
+      return "Comparison results are ready.";
+    }
+
+    if (simulationResult) {
+      return "Simulation results are ready.";
+    }
+
+    return "Simulation is ready for input.";
+  }, [
+    activeProcessId,
+    comparisonResult,
+    error,
+    isPairSimulating,
+    isSimulating,
+    simulationResult
+  ]);
 
   useEffect(() => {
     const handleOutsideClick = (event) => {
@@ -65,6 +143,33 @@ export default function HomePage() {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const savedTheme =
+      window.localStorage.getItem(THEME_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+    const preferredDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const normalizedSavedTheme = normalizeTheme(savedTheme);
+    const initialTheme = normalizedSavedTheme || (preferredDark ? DARK_THEME : DEFAULT_THEME);
+
+    setTheme(initialTheme);
+    applyThemeToDocument(initialTheme);
+    setHasMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hasMounted || typeof window === "undefined") {
+      return;
+    }
+
+    applyThemeToDocument(theme);
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+  }, [hasMounted, theme]);
 
   const handleCsvImportClick = () => {
     csvInputRef.current?.click();
@@ -98,9 +203,7 @@ export default function HomePage() {
       const csvText = await file.text();
       importProcessesFromCsv(csvText);
     } catch {
-      if (typeof window !== "undefined") {
-        window.alert("Failed to read the selected CSV file.");
-      }
+      setErrorMessage("Failed to read the selected CSV file.");
     }
   };
 
@@ -114,11 +217,35 @@ export default function HomePage() {
     setIsCompareMenuOpen(false);
   };
 
+  const handleThemeToggle = () => {
+    setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
+  };
+
+  const handleRunSimulation = () => {
+    const didRun = runCurrentSimulation();
+    setShowValidationErrors(!didRun);
+  };
+
+  const handleReset = () => {
+    setShowValidationErrors(false);
+    resetAll();
+  };
+
   return (
     <main className="sim-page">
       <div className="sim-container">
+        <p className="sim-sr-only" aria-atomic="true" aria-live="polite" role="status">
+          {liveStatusMessage}
+        </p>
+
         <header className="sim-header">
-          <h1 className="sim-title">CPU Scheduling Algorithm Simulator</h1>
+          <div className="sim-header-top">
+            <h1 className="sim-title">CPU Scheduling Algorithm Simulator</h1>
+            <ThemeToggle
+              theme={hasMounted ? theme : DEFAULT_THEME}
+              onToggle={handleThemeToggle}
+            />
+          </div>
           <p className="sim-subtitle">
             Configure algorithm and processes, then watch the Gantt chart build step-by-step.
           </p>
@@ -133,6 +260,9 @@ export default function HomePage() {
               showIoColumn={showIoColumn}
               showPriorityColumn={showPriorityColumn}
               timeQuantum={timeQuantum}
+              showValidationErrors={showValidationErrors}
+              timeQuantumError={showValidationErrors ? timeQuantumError : ""}
+              timeQuantumMax={limits.timeQuantumMax}
               onLoadCsv={handleCsvImportClick}
               onSaveCsv={handleCsvSaveClick}
               onAlgorithmChange={setAlgorithm}
@@ -146,6 +276,9 @@ export default function HomePage() {
               processes={processes}
               showIoColumn={showIoColumn}
               showPriorityColumn={showPriorityColumn}
+              fieldErrors={showValidationErrors ? fieldErrors : {}}
+              showValidationErrors={showValidationErrors}
+              processMax={limits.processMax}
               onDeleteProcess={deleteProcessRow}
               onFieldChange={updateProcessField}
             />
@@ -155,10 +288,10 @@ export default function HomePage() {
                 <button className="sim-btn sim-btn-add" type="button" onClick={addProcessRow}>
                   Add Process
                 </button>
-                <button className="sim-btn" type="button" onClick={runCurrentSimulation}>
+                <button className="sim-btn" type="button" onClick={handleRunSimulation}>
                   Run Simulation
                 </button>
-                <button className="sim-btn sim-btn-danger" type="button" onClick={resetAll}>
+                <button className="sim-btn sim-btn-danger" type="button" onClick={handleReset}>
                   Reset
                 </button>
               </div>

@@ -93,9 +93,72 @@ const getActiveProcessRows = (processes, { showPriorityColumn, showIoColumn }) =
   }));
 };
 
+const MAX_FIELD_VALUE = 9999;
+const MAX_TIME_QUANTUM = 999;
+
+const FIELD_LIMITS = {
+  arrivalTime: { min: 0, max: MAX_FIELD_VALUE, label: "Arrival Time" },
+  burstTime: { min: 1, max: MAX_FIELD_VALUE, label: "Burst Time" },
+  priority: { min: 0, max: MAX_FIELD_VALUE, label: "Priority" },
+  ioTime: { min: 0, max: MAX_FIELD_VALUE, label: "I/O Time" },
+  cpu2Time: { min: 1, max: MAX_FIELD_VALUE, label: "CPU2 Time" },
+  timeQuantum: { min: 1, max: MAX_TIME_QUANTUM, label: "Time Quantum" }
+};
+
+const NUMERIC_PROCESS_FIELDS = new Set([
+  "arrivalTime",
+  "burstTime",
+  "priority",
+  "ioTime",
+  "cpu2Time"
+]);
+
 const isNonNegativeIntegerString = (value) => /^\d+$/.test(value);
 
-const isPositiveIntegerString = (value) => /^[1-9]\d*$/.test(value);
+const sanitizeNumericInput = (value, maxValue) => {
+  const raw = String(value ?? "");
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    return "";
+  }
+
+  const onlyDigits = trimmed.replace(/[^\d]/g, "");
+  if (!onlyDigits) {
+    return "";
+  }
+
+  const parsed = Number(onlyDigits);
+  if (!Number.isFinite(parsed)) {
+    return "";
+  }
+
+  return String(Math.min(parsed, maxValue));
+};
+
+const getIntegerFieldError = ({
+  value,
+  label,
+  min,
+  max,
+  required
+}) => {
+  const normalized = String(value ?? "").trim();
+  if (!normalized) {
+    return required ? `${label} is required.` : "";
+  }
+
+  if (!isNonNegativeIntegerString(normalized)) {
+    return `${label} must be a whole number.`;
+  }
+
+  const numericValue = Number(normalized);
+  if (numericValue < min || numericValue > max) {
+    return `${label} must be between ${min} and ${max}.`;
+  }
+
+  return "";
+};
 
 const sanitizeCsvFileName = (value) => {
   const fallbackName = "process-table.csv";
@@ -118,71 +181,69 @@ const sanitizeCsvFileName = (value) => {
     : `${sanitizedBase}.csv`;
 };
 
-const buildValidatedRunnableProcesses = ({
+const buildValidationState = ({
   processes,
   showPriorityColumn,
-  showIoColumn
+  showIoColumn,
+  algorithm,
+  timeQuantum
 }) => {
   const activeRows = getActiveProcessRows(processes, {
     showPriorityColumn,
     showIoColumn
   });
-  if (!activeRows.length) {
-    return {
-      error:
-        "Please enter process values in the table before running the simulation."
-    };
-  }
 
+  const fieldErrors = {};
   const runnableProcesses = [];
 
+  const addFieldError = (processId, field, message) => {
+    if (!message) {
+      return;
+    }
+    fieldErrors[`${processId}.${field}`] = message;
+  };
+
   for (const process of activeRows) {
-    if (process.arrivalTime === "" || process.burstTime === "") {
-      return {
-        error: `Please enter both Arrival Time and Burst Time for ${process.id}.`
-      };
-    }
+    const arrivalError = getIntegerFieldError({
+      value: process.arrivalTime,
+      required: true,
+      ...FIELD_LIMITS.arrivalTime
+    });
+    const burstError = getIntegerFieldError({
+      value: process.burstTime,
+      required: true,
+      ...FIELD_LIMITS.burstTime
+    });
+    const priorityError = showPriorityColumn
+      ? getIntegerFieldError({
+          value: process.priority,
+          required: false,
+          ...FIELD_LIMITS.priority
+        })
+      : "";
+    const ioError = showIoColumn
+      ? getIntegerFieldError({
+          value: process.ioTime,
+          required: true,
+          ...FIELD_LIMITS.ioTime
+        })
+      : "";
+    const cpu2Error = showIoColumn
+      ? getIntegerFieldError({
+          value: process.cpu2Time,
+          required: true,
+          ...FIELD_LIMITS.cpu2Time
+        })
+      : "";
 
-    if (!isNonNegativeIntegerString(process.arrivalTime)) {
-      return {
-        error: `Please enter a valid non-negative integer Arrival Time for ${process.id}.`
-      };
-    }
+    addFieldError(process.id, "arrivalTime", arrivalError);
+    addFieldError(process.id, "burstTime", burstError);
+    addFieldError(process.id, "priority", priorityError);
+    addFieldError(process.id, "ioTime", ioError);
+    addFieldError(process.id, "cpu2Time", cpu2Error);
 
-    if (!isPositiveIntegerString(process.burstTime)) {
-      return {
-        error: `Please enter a valid Burst Time (> 0 integer) for ${process.id}.`
-      };
-    }
-
-    if (showPriorityColumn && process.priority !== "" && !isNonNegativeIntegerString(process.priority)) {
-      return {
-        error: `Please enter a valid non-negative integer Priority for ${process.id}.`
-      };
-    }
-
-    if (showIoColumn && process.ioTime === "") {
-      return {
-        error: `Please enter I/O Time for ${process.id}.`
-      };
-    }
-
-    if (showIoColumn && !isNonNegativeIntegerString(process.ioTime)) {
-      return {
-        error: `Please enter a valid non-negative integer I/O Time for ${process.id}.`
-      };
-    }
-
-    if (showIoColumn && process.cpu2Time === "") {
-      return {
-        error: `Please enter CPU2 Time for ${process.id}.`
-      };
-    }
-
-    if (showIoColumn && !isPositiveIntegerString(process.cpu2Time)) {
-      return {
-        error: `Please enter a valid CPU2 Time (> 0 integer) for ${process.id}.`
-      };
+    if (arrivalError || burstError || priorityError || ioError || cpu2Error) {
+      continue;
     }
 
     runnableProcesses.push({
@@ -196,7 +257,31 @@ const buildValidatedRunnableProcesses = ({
     });
   }
 
-  return { runnableProcesses };
+  const timeQuantumError =
+    algorithm === "round_robin"
+      ? getIntegerFieldError({
+          value: timeQuantum,
+          required: true,
+          ...FIELD_LIMITS.timeQuantum
+        })
+      : "";
+
+  const firstFieldError = Object.values(fieldErrors)[0] || "";
+  const hasNoProcessRows = activeRows.length === 0;
+  const formError = hasNoProcessRows
+    ? "Please enter process values in the table before running the simulation."
+    : firstFieldError || timeQuantumError || "";
+
+  return {
+    fieldErrors,
+    timeQuantumError,
+    formError,
+    runnableProcesses,
+    canRunSimulation:
+      !hasNoProcessRows &&
+      !timeQuantumError &&
+      Object.keys(fieldErrors).length === 0
+  };
 };
 
 const getPlaybackDelayMs = (segment) => {
@@ -224,6 +309,17 @@ export default function useSimulation() {
   const pairPlaybackTimersRef = useRef({});
 
   const nextProcessId = useMemo(() => getNextProcessId(processes), [processes]);
+  const validationState = useMemo(
+    () =>
+      buildValidationState({
+        processes,
+        showPriorityColumn,
+        showIoColumn,
+        algorithm,
+        timeQuantum
+      }),
+    [algorithm, processes, showIoColumn, showPriorityColumn, timeQuantum]
+  );
 
   const clearPlaybackTimer = () => {
     if (playbackTimerRef.current) {
@@ -252,13 +348,6 @@ export default function useSimulation() {
     setIsSimulating(false);
   };
 
-  const showInputPrompt = (message) => {
-    setError(message);
-    if (typeof window !== "undefined") {
-      window.alert(message);
-    }
-  };
-
   const importProcessesFromCsv = (csvText) => {
     try {
       const parsedCsv = parseProcessTableCsv(csvText);
@@ -270,7 +359,7 @@ export default function useSimulation() {
       setError("");
       return true;
     } catch (csvError) {
-      showInputPrompt(csvError.message || "Failed to import CSV.");
+      setError(csvError.message || "Failed to import CSV.");
       return false;
     }
   };
@@ -302,7 +391,7 @@ export default function useSimulation() {
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
       return true;
     } catch (csvError) {
-      showInputPrompt(csvError.message || "Failed to export CSV.");
+      setError(csvError.message || "Failed to export CSV.");
       return false;
     }
   };
@@ -464,7 +553,7 @@ export default function useSimulation() {
   };
 
   const updateTimeQuantum = (value) => {
-    setTimeQuantum(value);
+    setTimeQuantum(sanitizeNumericInput(value, FIELD_LIMITS.timeQuantum.max));
     clearSimulationOutput();
     setError("");
   };
@@ -488,9 +577,13 @@ export default function useSimulation() {
   };
 
   const updateProcessField = (id, field, value) => {
+    const normalizedValue = NUMERIC_PROCESS_FIELDS.has(field)
+      ? sanitizeNumericInput(value, FIELD_LIMITS[field].max)
+      : value;
+
     setProcesses((previous) =>
       previous.map((process) =>
-        process.id === id ? { ...process, [field]: value } : process
+        process.id === id ? { ...process, [field]: normalizedValue } : process
       )
     );
     clearSimulationOutput();
@@ -510,21 +603,12 @@ export default function useSimulation() {
   };
 
   const runCurrentSimulation = () => {
-    const { runnableProcesses, error: validationError } = buildValidatedRunnableProcesses({
-      processes,
-      showPriorityColumn,
-      showIoColumn
-    });
-
-    if (validationError) {
-      showInputPrompt(validationError);
+    if (!validationState.canRunSimulation) {
+      setError(validationState.formError || "Please fix the highlighted fields.");
       return false;
     }
 
-    if (algorithm === "round_robin" && !isPositiveIntegerString(String(timeQuantum).trim())) {
-      showInputPrompt("Please enter a valid Time Quantum (> 0 integer) for Round Robin.");
-      return false;
-    }
+    const { runnableProcesses } = validationState;
 
     try {
       const result = runSimulation({
@@ -560,30 +644,26 @@ export default function useSimulation() {
       runPlayback(result.timeline || []);
       return true;
     } catch (simulationError) {
-      showInputPrompt(simulationError.message || "Failed to run simulation.");
+      setError(simulationError.message || "Failed to run simulation.");
       return false;
     }
   };
 
   const runComparison = (selectedAlgorithmIds = null) => {
-    const { runnableProcesses, error: validationError } = buildValidatedRunnableProcesses({
-      processes,
-      showPriorityColumn,
-      showIoColumn
-    });
-
-    if (validationError) {
-      showInputPrompt(validationError);
+    if (!validationState.runnableProcesses.length) {
+      setError(validationState.formError || "Please fix the highlighted fields.");
       return false;
     }
+
+    const { runnableProcesses } = validationState;
 
     const hasSelectedAlgorithms =
       Array.isArray(selectedAlgorithmIds) && selectedAlgorithmIds.length;
     const shouldValidateQuantum =
       !hasSelectedAlgorithms || selectedAlgorithmIds.includes("round_robin");
 
-    if (shouldValidateQuantum && !isPositiveIntegerString(String(timeQuantum).trim())) {
-      showInputPrompt("Please enter a valid Time Quantum (> 0 integer) for Round Robin.");
+    if (shouldValidateQuantum && validationState.timeQuantumError) {
+      setError(validationState.timeQuantumError);
       return false;
     }
 
@@ -616,7 +696,7 @@ export default function useSimulation() {
       setError("");
       return true;
     } catch (comparisonError) {
-      showInputPrompt(comparisonError.message || "Failed to compare algorithms.");
+      setError(comparisonError.message || "Failed to compare algorithms.");
       return false;
     }
   };
@@ -689,6 +769,13 @@ export default function useSimulation() {
     activeProcessId,
     isSimulating,
     error,
+    fieldErrors: validationState.fieldErrors,
+    timeQuantumError: validationState.timeQuantumError,
+    canRunSimulation: validationState.canRunSimulation,
+    limits: {
+      processMax: MAX_FIELD_VALUE,
+      timeQuantumMax: MAX_TIME_QUANTUM
+    },
     nextProcessId,
     addProcessRow,
     updateProcessField,
@@ -703,6 +790,7 @@ export default function useSimulation() {
     resetAll,
     saveSimulation,
     importProcessesFromCsv,
-    downloadProcessesCsv
+    downloadProcessesCsv,
+    setErrorMessage: setError
   };
 }

@@ -5,9 +5,14 @@ export default function ProcessTable({
   showPriorityColumn,
   showIoColumn,
   activeProcessId,
+  fieldErrors,
+  showValidationErrors,
+  processMax,
   onFieldChange,
   onDeleteProcess
 }) {
+  const getFieldError = (processId, field) => fieldErrors?.[`${processId}.${field}`] || "";
+
   return (
     <div className="mt-4">
       <h2 className="sim-section-title">Processes</h2>
@@ -28,6 +33,19 @@ export default function ProcessTable({
           <tbody>
             {processes.map((process) => {
               const isActive = activeProcessId === process.id;
+              const arrivalError = showValidationErrors
+                ? getFieldError(process.id, "arrivalTime")
+                : "";
+              const burstError = showValidationErrors
+                ? getFieldError(process.id, "burstTime")
+                : "";
+              const ioError = showValidationErrors ? getFieldError(process.id, "ioTime") : "";
+              const cpu2Error = showValidationErrors
+                ? getFieldError(process.id, "cpu2Time")
+                : "";
+              const priorityError = showValidationErrors
+                ? getFieldError(process.id, "priority")
+                : "";
 
               return (
                 <tr
@@ -37,9 +55,13 @@ export default function ProcessTable({
                   <td>{process.id}</td>
                   <td>
                     <input
-                      className="sim-input"
+                      aria-invalid={Boolean(arrivalError)}
+                      className={`sim-input ${arrivalError ? "sim-input-invalid" : ""}`}
+                      inputMode="numeric"
+                      max={processMax}
                       min="0"
-                      placeholder="0"
+                      placeholder={arrivalError || "0"}
+                      title={arrivalError || undefined}
                       type="number"
                       value={process.arrivalTime}
                       onChange={(event) =>
@@ -49,9 +71,13 @@ export default function ProcessTable({
                   </td>
                   <td>
                     <input
-                      className="sim-input"
+                      aria-invalid={Boolean(burstError)}
+                      className={`sim-input ${burstError ? "sim-input-invalid" : ""}`}
+                      inputMode="numeric"
+                      max={processMax}
                       min="1"
-                      placeholder={showIoColumn ? "CPU1" : "1"}
+                      placeholder={burstError || (showIoColumn ? "CPU1" : "1")}
+                      title={burstError || undefined}
                       type="number"
                       value={process.burstTime}
                       onChange={(event) =>
@@ -62,9 +88,13 @@ export default function ProcessTable({
                   {showIoColumn ? (
                     <td>
                       <input
-                        className="sim-input"
+                        aria-invalid={Boolean(ioError)}
+                        className={`sim-input ${ioError ? "sim-input-invalid" : ""}`}
+                        inputMode="numeric"
+                        max={processMax}
                         min="0"
-                        placeholder="0"
+                        placeholder={ioError || "0"}
+                        title={ioError || undefined}
                         type="number"
                         value={process.ioTime}
                         onChange={(event) =>
@@ -76,9 +106,13 @@ export default function ProcessTable({
                   {showIoColumn ? (
                     <td>
                       <input
-                        className="sim-input"
+                        aria-invalid={Boolean(cpu2Error)}
+                        className={`sim-input ${cpu2Error ? "sim-input-invalid" : ""}`}
+                        inputMode="numeric"
+                        max={processMax}
                         min="1"
-                        placeholder="CPU2"
+                        placeholder={cpu2Error || "CPU2"}
+                        title={cpu2Error || undefined}
                         type="number"
                         value={process.cpu2Time}
                         onChange={(event) =>
@@ -90,9 +124,13 @@ export default function ProcessTable({
                   {showPriorityColumn ? (
                     <td>
                       <input
-                        className="sim-input"
+                        aria-invalid={Boolean(priorityError)}
+                        className={`sim-input ${priorityError ? "sim-input-invalid" : ""}`}
+                        inputMode="numeric"
+                        max={processMax}
                         min="0"
-                        placeholder="0"
+                        placeholder={priorityError || "0"}
+                        title={priorityError || undefined}
                         type="number"
                         value={process.priority}
                         onChange={(event) =>
