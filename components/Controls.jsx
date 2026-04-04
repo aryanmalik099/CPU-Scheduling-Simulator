@@ -5,6 +5,7 @@ const ALGORITHM_OPTIONS = [
   { value: "sjf", label: "Shortest Job First (SJF)" },
   { value: "srtf", label: "Shortest Remaining Time First (SRTF)" },
   { value: "priority", label: "Priority Scheduling (Non-preemptive)" },
+  { value: "priority_preemptive", label: "Priority Scheduling (Preemptive)" },
   { value: "round_robin", label: "Round Robin" }
 ];
 
@@ -23,7 +24,8 @@ export default function Controls({
   onTogglePriorityColumn,
   onToggleIoColumn
 }) {
-  const isPriorityForced = algorithm === "priority";
+  const isPriorityForced =
+    algorithm === "priority" || algorithm === "priority_preemptive";
 
   return (
     <div>

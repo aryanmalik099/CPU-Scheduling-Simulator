@@ -17,7 +17,7 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata = {
   title: "CPU Scheduling Simulator",
   description:
-    "Interactive dashboard to simulate FCFS, SJF, SRTF, Priority and Round Robin CPU scheduling algorithms.",
+    "Interactive dashboard to simulate FCFS, SJF, SRTF, Priority (Non-preemptive), Priority (Preemptive), and Round Robin CPU scheduling algorithms.",
   icons: {
     icon: [{ url: "/favicon.png", type: "image/png" }],
     shortcut: ["/favicon.png"],

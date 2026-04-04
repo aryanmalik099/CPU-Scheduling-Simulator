@@ -1,6 +1,16 @@
 "use client";
 
+import { ALGORITHM_OPTIONS } from "@/services/simulationService";
+
 const formatNumber = (value, decimals = 2) => Number(value).toFixed(decimals);
+
+const ALGORITHM_LABEL_MAP = ALGORITHM_OPTIONS.reduce((accumulator, option) => {
+  accumulator[option.id] = option.label;
+  return accumulator;
+}, {});
+
+const getAlgorithmLabel = (row) =>
+  ALGORITHM_LABEL_MAP[row.algorithm] || row.label || row.algorithm;
 
 export default function ComparisonTable({ comparisonResult }) {
   return (
@@ -35,7 +45,7 @@ export default function ComparisonTable({ comparisonResult }) {
                 {comparisonResult.rows.map((row) => (
                   <tr key={row.algorithm}>
                     <td>
-                      {row.label}
+                      {getAlgorithmLabel(row)}
                       {row.algorithm === "round_robin" ? ` (q=${row.timeQuantum})` : ""}
                     </td>
                     <td>{formatNumber(row.averageWaitingTime)}</td>

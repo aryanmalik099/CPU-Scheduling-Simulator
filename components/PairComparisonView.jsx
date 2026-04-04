@@ -1,5 +1,7 @@
 "use client";
 
+import { ALGORITHM_OPTIONS } from "@/services/simulationService";
+
 const CHART_COLORS = [
   "#8bc34a",
   "#64b5f6",
@@ -15,8 +17,18 @@ const CHART_COLORS = [
 
 const formatNumber = (value, decimals = 2) => Number(value).toFixed(decimals);
 
+const ALGORITHM_LABEL_MAP = ALGORITHM_OPTIONS.reduce((accumulator, option) => {
+  accumulator[option.id] = option.label;
+  return accumulator;
+}, {});
+
+const getAlgorithmLabel = (row) =>
+  ALGORITHM_LABEL_MAP[row.algorithm] || row.label || row.algorithm;
+
 const getAlgorithmTitle = (row) =>
-  row.algorithm === "round_robin" ? `${row.label} (q=${row.timeQuantum})` : row.label;
+  row.algorithm === "round_robin"
+    ? `${getAlgorithmLabel(row)} (q=${row.timeQuantum})`
+    : getAlgorithmLabel(row);
 
 const getColorMap = (timeline) => {
   const processIds = [
@@ -144,12 +156,10 @@ function ComparisonGanttCard({ row, displayedTimeline, activeProcessId, isPairSi
 
 function ResultCard({ row, activeProcessId, isPairSimulating }) {
   const showIoBreakdown = Boolean(
-    row?.processes?.some(
-      (process) =>
-        typeof process.cpu1Time === "number" ||
-        typeof process.ioTime === "number" ||
-        typeof process.cpu2Time === "number"
-    )
+    row?.useIoBursts ??
+      row?.processes?.some(
+        (process) => Number(process.ioTime) > 0 || Number(process.cpu2Time) > 0
+      )
   );
 
   return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ALGORITHM_OPTIONS,
   clearCurrentSimulationSession,
   loadCurrentSimulationFromSession,
   runAlgorithmComparison,
@@ -17,6 +18,8 @@ import {
 
 const DEFAULT_ALGORITHM = "fcfs";
 const DEFAULT_QUANTUM = "2";
+const isPriorityAlgorithm = (algorithmId) =>
+  algorithmId === "priority" || algorithmId === "priority_preemptive";
 
 const getProcessNumber = (id) => Number(String(id).replace(/\D/g, "")) || 0;
 
@@ -289,6 +292,23 @@ const getPlaybackDelayMs = (segment) => {
   return Math.min(1150, Math.max(260, duration * 230));
 };
 
+const getComparisonAlgorithmIds = (comparisonResult, currentAlgorithm) => {
+  const knownIds = (comparisonResult?.rows || [])
+    .map((row) => row.algorithm)
+    .filter(Boolean);
+
+  const counterpartId = knownIds.find((algorithmId) => algorithmId !== currentAlgorithm);
+  if (counterpartId) {
+    return [currentAlgorithm, counterpartId];
+  }
+
+  const fallbackId = ALGORITHM_OPTIONS.find(
+    (option) => option.id !== currentAlgorithm
+  )?.id;
+
+  return fallbackId ? [currentAlgorithm, fallbackId] : [currentAlgorithm];
+};
+
 export default function useSimulation() {
   const [processes, setProcesses] = useState([createEmptyProcess("P1")]);
   const [algorithm, setAlgorithm] = useState(DEFAULT_ALGORITHM);
@@ -498,7 +518,7 @@ export default function useSimulation() {
       setComparisonResult(currentSession.comparisonResult || null);
       setShowPriorityColumn(
         Boolean(currentSession.showPriorityColumn) ||
-          currentSession.algorithm === "priority"
+          isPriorityAlgorithm(currentSession.algorithm)
       );
       setShowIoColumn(Boolean(currentSession.showIoColumn));
 
@@ -545,10 +565,22 @@ export default function useSimulation() {
 
   const updateAlgorithm = (value) => {
     setAlgorithm(value);
-    if (value === "priority") {
+    if (isPriorityAlgorithm(value)) {
       setShowPriorityColumn(true);
     }
-    clearSimulationOutput();
+
+    clearPlaybackTimer();
+    clearPairPlaybackTimers();
+    setSimulationResult(null);
+    setPairPlaybackMap({});
+    setIsPairSimulating(false);
+    setPlaybackTimeline([]);
+    setActiveProcessId(null);
+    setIsSimulating(false);
+    if (comparisonResult?.mode === "selected") {
+      setComparisonResult(null);
+    }
+
     setError("");
   };
 
@@ -559,7 +591,7 @@ export default function useSimulation() {
   };
 
   const togglePriorityColumn = (checked) => {
-    setShowPriorityColumn(checked || algorithm === "priority");
+    setShowPriorityColumn(checked || isPriorityAlgorithm(algorithm));
     clearSimulationOutput();
     setError("");
   };
@@ -619,7 +651,20 @@ export default function useSimulation() {
       });
 
       if (comparisonResult?.mode === "selected" && comparisonResult.rows?.length === 2) {
-        const selectedAlgorithmIds = comparisonResult.rows.map((row) => row.algorithm);
+        const selectedAlgorithmIds = getComparisonAlgorithmIds(
+          comparisonResult,
+          algorithm
+        );
+        if (selectedAlgorithmIds.length < 2) {
+          setSimulationResult(result);
+          setComparisonResult(null);
+          setPairPlaybackMap({});
+          setIsPairSimulating(false);
+          setError("");
+          runPlayback(result.timeline || []);
+          return true;
+        }
+
         const pairComparison = runAlgorithmComparisonBySelection({
           processes: runnableProcesses,
           timeQuantum,

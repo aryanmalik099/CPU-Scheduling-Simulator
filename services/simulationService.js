@@ -3,6 +3,7 @@ import sjf from "@/lib/algorithms/sjf";
 import srtf from "@/lib/algorithms/srtf";
 import roundRobin from "@/lib/algorithms/roundRobin";
 import priorityScheduling from "@/lib/algorithms/priority";
+import priorityPreemptive from "@/lib/algorithms/priorityPreemptive";
 import ioAwareScheduler from "@/lib/algorithms/ioAwareScheduler";
 
 const SESSION_KEY = "scheduler_sim_current";
@@ -13,6 +14,7 @@ const ALGORITHM_RUNNERS = {
   sjf,
   srtf,
   priority: priorityScheduling,
+  priority_preemptive: priorityPreemptive,
   round_robin: roundRobin
 };
 
@@ -20,7 +22,8 @@ export const ALGORITHM_OPTIONS = [
   { id: "fcfs", label: "FCFS" },
   { id: "sjf", label: "SJF" },
   { id: "srtf", label: "SRTF" },
-  { id: "priority", label: "Priority" },
+  { id: "priority", label: "Priority (Non-preemptive)" },
+  { id: "priority_preemptive", label: "Priority (Preemptive)" },
   { id: "round_robin", label: "Round Robin" }
 ];
 
@@ -237,6 +240,7 @@ export const runSimulation = ({
   return {
     algorithm,
     timeQuantum: algorithm === "round_robin" ? normalizedQuantum : null,
+    useIoBursts,
     processes: result.processes,
     timeline: result.timeline,
     metrics: result.metrics,
@@ -290,7 +294,8 @@ export const runAlgorithmComparison = ({
       contextSwitches: execution.contextSwitches,
       processes: execution.processes,
       timeline: execution.timeline,
-      metrics: execution.metrics
+      metrics: execution.metrics,
+      useIoBursts
     };
   });
 
@@ -298,6 +303,7 @@ export const runAlgorithmComparison = ({
     mode: "all",
     generatedAt: new Date().toISOString(),
     processesCount: normalizedProcesses.length,
+    useIoBursts,
     rows: comparisons
   };
 };
@@ -360,7 +366,8 @@ export const runAlgorithmComparisonBySelection = ({
       contextSwitches: execution.contextSwitches,
       processes: execution.processes,
       timeline: execution.timeline,
-      metrics: execution.metrics
+      metrics: execution.metrics,
+      useIoBursts
     };
   });
 
@@ -368,6 +375,7 @@ export const runAlgorithmComparisonBySelection = ({
     mode: "selected",
     generatedAt: new Date().toISOString(),
     processesCount: normalizedProcesses.length,
+    useIoBursts,
     rows: comparisons
   };
 };

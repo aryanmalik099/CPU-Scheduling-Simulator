@@ -4,12 +4,10 @@ const formatMetric = (value) => value.toFixed(2);
 
 export default function ResultTable({ simulationResult, activeProcessId, isSimulating }) {
   const showIoBreakdown = Boolean(
-    simulationResult?.processes?.some(
-      (process) =>
-        typeof process.cpu1Time === "number" ||
-        typeof process.ioTime === "number" ||
-        typeof process.cpu2Time === "number"
-    )
+    simulationResult?.useIoBursts ??
+      simulationResult?.processes?.some(
+        (process) => Number(process.ioTime) > 0 || Number(process.cpu2Time) > 0
+      )
   );
 
   return (
