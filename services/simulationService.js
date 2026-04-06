@@ -18,6 +18,13 @@ const ALGORITHM_RUNNERS = {
   round_robin: roundRobin
 };
 
+const OPTIONAL_PRIORITY_ALGORITHMS = new Set([
+  "fcfs",
+  "sjf",
+  "srtf",
+  "round_robin"
+]);
+
 export const ALGORITHM_OPTIONS = [
   { id: "fcfs", label: "FCFS" },
   { id: "sjf", label: "SJF" },
@@ -191,21 +198,26 @@ const executeAlgorithm = ({
   prioritizeRoundRobin = false
 }) => {
   let result;
-  const usePriorityForRoundRobin =
-    algorithm === "round_robin" && prioritizeRoundRobin;
+  const usePriorityForOptionalAlgorithms =
+    prioritizeRoundRobin && OPTIONAL_PRIORITY_ALGORITHMS.has(algorithm);
 
   if (useIoBursts) {
     result = ioAwareScheduler(processes, algorithm, timeQuantum, {
-      usePriorityForRoundRobin
+      usePriorityForOptionalAlgorithms
     });
   } else {
     const runner = ALGORITHM_RUNNERS[algorithm];
-    result =
-      algorithm === "round_robin"
-        ? runner(processes, timeQuantum, {
-            usePriorityForRoundRobin
-          })
-        : runner(processes);
+    if (algorithm === "round_robin") {
+      result = runner(processes, timeQuantum, {
+        usePriorityForOptionalAlgorithms
+      });
+    } else if (OPTIONAL_PRIORITY_ALGORITHMS.has(algorithm)) {
+      result = runner(processes, {
+        usePriorityForOptionalAlgorithms
+      });
+    } else {
+      result = runner(processes);
+    }
   }
 
   const metrics = calculateAverages(result.processes);
