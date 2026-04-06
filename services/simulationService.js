@@ -183,16 +183,28 @@ const getMakespan = (timeline) => {
   return timeline[timeline.length - 1].end;
 };
 
-const executeAlgorithm = ({ processes, algorithm, timeQuantum, useIoBursts }) => {
+const executeAlgorithm = ({
+  processes,
+  algorithm,
+  timeQuantum,
+  useIoBursts,
+  prioritizeRoundRobin = false
+}) => {
   let result;
+  const usePriorityForRoundRobin =
+    algorithm === "round_robin" && prioritizeRoundRobin;
 
   if (useIoBursts) {
-    result = ioAwareScheduler(processes, algorithm, timeQuantum);
+    result = ioAwareScheduler(processes, algorithm, timeQuantum, {
+      usePriorityForRoundRobin
+    });
   } else {
     const runner = ALGORITHM_RUNNERS[algorithm];
     result =
       algorithm === "round_robin"
-        ? runner(processes, timeQuantum)
+        ? runner(processes, timeQuantum, {
+            usePriorityForRoundRobin
+          })
         : runner(processes);
   }
 
@@ -214,7 +226,8 @@ export const runSimulation = ({
   processes,
   algorithm,
   timeQuantum,
-  useIoBursts = false
+  useIoBursts = false,
+  prioritizeRoundRobin = false
 }) => {
   const normalizedProcesses = normalizeProcesses(processes);
   const normalizedQuantum = Number(timeQuantum);
@@ -234,7 +247,8 @@ export const runSimulation = ({
     processes: normalizedProcesses,
     algorithm,
     timeQuantum: normalizedQuantum,
-    useIoBursts
+    useIoBursts,
+    prioritizeRoundRobin
   });
 
   return {
@@ -254,7 +268,8 @@ export const runSimulation = ({
 export const runAlgorithmComparison = ({
   processes,
   timeQuantum,
-  useIoBursts = false
+  useIoBursts = false,
+  prioritizeRoundRobin = false
 }) => {
   const normalizedProcesses = normalizeProcesses(processes);
   const normalizedQuantum = Number(timeQuantum);
@@ -279,7 +294,8 @@ export const runAlgorithmComparison = ({
       processes: normalizedProcesses,
       algorithm: algorithmOption.id,
       timeQuantum: normalizedQuantum,
-      useIoBursts
+      useIoBursts,
+      prioritizeRoundRobin
     });
 
     return {
@@ -312,7 +328,8 @@ export const runAlgorithmComparisonBySelection = ({
   processes,
   timeQuantum,
   algorithmIds,
-  useIoBursts = false
+  useIoBursts = false,
+  prioritizeRoundRobin = false
 }) => {
   const normalizedProcesses = normalizeProcesses(processes);
   const normalizedQuantum = Number(timeQuantum);
@@ -351,7 +368,8 @@ export const runAlgorithmComparisonBySelection = ({
       processes: normalizedProcesses,
       algorithm: algorithmId,
       timeQuantum: normalizedQuantum,
-      useIoBursts
+      useIoBursts,
+      prioritizeRoundRobin
     });
 
     return {

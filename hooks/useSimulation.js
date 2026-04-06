@@ -647,7 +647,8 @@ export default function useSimulation() {
         processes: runnableProcesses,
         algorithm,
         timeQuantum,
-        useIoBursts: showIoColumn
+        useIoBursts: showIoColumn,
+        prioritizeRoundRobin: showPriorityColumn
       });
 
       if (comparisonResult?.mode === "selected" && comparisonResult.rows?.length === 2) {
@@ -669,7 +670,8 @@ export default function useSimulation() {
           processes: runnableProcesses,
           timeQuantum,
           algorithmIds: selectedAlgorithmIds,
-          useIoBursts: showIoColumn
+          useIoBursts: showIoColumn,
+          prioritizeRoundRobin: showPriorityColumn
         });
 
         setSimulationResult(null);
@@ -718,12 +720,14 @@ export default function useSimulation() {
             processes: runnableProcesses,
             timeQuantum,
             algorithmIds: selectedAlgorithmIds,
-            useIoBursts: showIoColumn
+            useIoBursts: showIoColumn,
+            prioritizeRoundRobin: showPriorityColumn
           })
         : runAlgorithmComparison({
             processes: runnableProcesses,
             timeQuantum,
-            useIoBursts: showIoColumn
+            useIoBursts: showIoColumn,
+            prioritizeRoundRobin: showPriorityColumn
           });
       setComparisonResult(comparison);
       clearPairPlaybackTimers();
